@@ -90,7 +90,42 @@ function paintPlayerSummary(html){
   renderedSummary=html;
  }
 }
+// Keep the original selectors authoritative, including dynamically added seasons.
+function setupStatsFilters(){
+ const row=document.createElement('div');
+ row.className='control-strip player-controls';
+ row.setAttribute('role','group');
+ row.setAttribute('aria-label','Player statistics filters');
+ const pairs=['playerSeason','playerStage','playerPark'].map(id=>{
+  const source=$(id);
+  const field=source.parentElement.cloneNode(true);
+  const mirror=field.querySelector('select');
+  mirror.id=id+'Stats';
+  field.querySelector('label').htmlFor=mirror.id;
+  mirror.onchange=()=>{
+   const top=row.getBoundingClientRect().top;
+   source.value=mirror.value;
+   source.dispatchEvent(new Event('change',{bubbles:true}));
+   // Records above the tabs can shrink or grow when the split changes.
+   const shift=row.getBoundingClientRect().top-top;
+   if(shift)window.scrollBy({top:shift,behavior:'instant'});
+  };
+  row.append(field);
+  return {source,mirror};
+ });
+ // Only the upper row has a full-width player picker.
+ row.firstElementChild.style.gridColumn='auto';
+ $('playerContent').before(row);
+ return ()=>{
+  for(const {source,mirror} of pairs){
+   if(source.innerHTML!==mirror.innerHTML)mirror.innerHTML=source.innerHTML;
+   mirror.value=source.value;
+  }
+ };
+}
+const syncStatsFilters=setupStatsFilters();
 function paintPlayers(){
+ syncStatsFilters();
  document.querySelectorAll('.player-tab').forEach(t=>{
   const active=t.dataset.playerTab===playerTab;
   t.classList.toggle('active',active);
