@@ -42,5 +42,6 @@ function hasGames(name,season,phase='postseason',park='ALL'){
  if(phase==='both')return hasGames(name,season,'regular',park)||hasGames(name,season,'postseason',park);
  return !!(phase==='postseason'&&park==='ALL'&&historical[season]?.[name])||games(name,season,phase,park).length>0;
 }
-return {get,seasons,hasGames,setOfficialProvider(fn){if(typeof fn==='function')official=fn;},historical};
+function started(s){return (official()?.[s]||[]).some(p=>/^\d+-\d+$/.test(p.record)&&p.record!=="0-0")||!!historical[s]||(root.PCBLPlayDB?.games()||root.PCBL_VERSUS||[]).some(g=>g.season===s);}
+return {get,seasons,hasGames,started,setOfficialProvider(fn){if(typeof fn==='function')official=fn;},historical};
 });
