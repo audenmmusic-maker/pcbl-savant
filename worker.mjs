@@ -1,6 +1,6 @@
 // Fixed public tab. CSV preserves text records, SV/SVO, percentages and numbers
 // in the same column without Google Visualization's type inference.
-const source='https://docs.google.com/spreadsheets/d/1-wyh_XRSgYGF8GIynNH1ZYvm__1bf0m7bs0WNNWRmuk/export?format=csv&gid=308503953';
+const source='https://docs.google.com/spreadsheets/d/1d-F9P1TpHr0XSRKNriP7KrkJ6hHtJjMX/export?format=csv&gid=1493745840';
 export default {async fetch(request,env){
  if(new URL(request.url).pathname!=='/api/pcbl-stats.csv')return env.ASSETS.fetch(request);
  if(request.method!=='GET')return new Response(null,{status:405});
