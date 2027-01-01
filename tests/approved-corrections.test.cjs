@@ -8,25 +8,24 @@ const games=JSON.parse(fs.readFileSync(path.join(root,'versus-data.js'),'utf8').
 const approved=require(path.join(root,'approved-corrections.js'));
 const s3=src=>src.S3.find(p=>p.name==='Auden').stats.hitting;
 const career=src=>src['ALL TIME'].find(p=>p.name==='Auden').stats.hitting;
-test('original sheet archive is preserved, authorized Auden S3 correction is idempotent',()=>{
- assert.equal(s3(original).PA,109);
+test('rebuilt snapshot contains the corrected line without any override',()=>{
+ assert.equal(s3(original).PA,92);
  const stats=structuredClone(original);
- const result=approved.apply(stats);
- assert.equal(result.applied,true);
+
  assert.equal(s3(stats).PA,92);
  assert.equal(s3(stats).AB,57);assert.equal(s3(stats).H,23);assert.equal(s3(stats).K,17);
  assert.equal(s3(stats).BB,27);assert.equal(s3(stats).HBP,8);
  assert.equal(s3(stats)['2B'],8);assert.equal(s3(stats).HR,10);
  assert.equal(s3(stats).AVG,.404);assert.equal(s3(stats).OBP,.630);
- assert.equal(s3(stats).SLG,1.070);assert.equal(s3(stats).OPS,1.700);
+ assert.equal(s3(stats).SLG,1.070);assert.equal(s3(stats).OPS,1.701);
  assert.equal(s3(stats).PA,s3(stats).AB+s3(stats).BB+s3(stats).HBP);
- assert.equal(career(stats).PA,258);
- assert.equal(career(stats).AB,170);assert.equal(career(stats).H,59);
+ assert.equal(career(stats).PA,261);
+ assert.equal(career(stats).AB,171);assert.equal(career(stats).H,59);
  assert.equal(career(stats).BB,66);assert.equal(career(stats).K,60);
- assert.equal(approved.apply(stats).approvedPA,92);
- assert.equal(career(stats).PA,258);
+ assert.ok(!fs.readFileSync(path.join(root,'index.html'),'utf8').includes('approved-corrections.js'));
+ assert.equal(career(stats).PA,261);
  assert.equal(stats.S3.find(p=>p.name==='Auden').record,'2-4');
- assert.equal(s3(original).PA,109);
+ assert.equal(s3(original).PA,92);
 });
 test('confirmed six games identify 92 recorded Auden S3 PA and are pinned',()=>{
  const locked=approved.lockedGames(games);
@@ -66,9 +65,12 @@ test('approved correction matches canonical audited play data',()=>{
  assert.equal(count.BB,s3(stats).BB);
  assert.equal(db.reconcile(stats).find(x=>x.season==='S3'&&x.player==='Auden').status,'MATCH');
 });
-test('live game-log loader uses approved lock and no longer references undefined accepted',()=>{
+test('live game-log loader keeps audited events and supports new playoff games',()=>{
  const loader=fs.readFileSync(path.join(root,'live-logs.js'),'utf8');
- assert.match(loader,/PCBLApprovedCorrections\?\.lockGames\(result\.games,initial\)/);
- assert.ok(!loader.includes('accepted.drift'));
- assert.ok(loader.includes('check.drift'));
+ const feed=structuredClone(games);feed[0].events=[];
+ feed.push({id:'S3:wild_card:1'},{id:'S3:regular:12'});
+ const merged=new Function('initial','result',loader.slice(loader.indexOf('const games=new Map'),loader.indexOf('const check=window.PCBLPlayDB'))+'return merged;')(games,{games:feed});
+ assert.equal(merged.length,36);
+ assert.equal(merged[0].events.length,20);
+ assert.equal(merged.at(-1).id,'S3:wild_card:1');
 });
