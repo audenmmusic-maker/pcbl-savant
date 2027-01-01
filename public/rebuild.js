@@ -47,7 +47,11 @@
         if(dst.SVO)dst['SV%']=100*dst.SV/dst.SVO;
        }else{
         if(blank(value)&&((key==='AB/HR'&&!dst.HR)||(key==='K/BB'&&!dst.BB)))continue;
-        if(!/^\d+(\.\d+)?$/.test(key==='K RATE'?value.replace(/%$/,''):value))throw Error([code,name,phase,key,value].join(' '));
+        // DP can be unreported. Keep it absent instead of inventing a zero.
+        if(key==='DP'&&blank(value))continue;
+        const number=key==='K RATE'?value.replace(/%$/,''):value;
+        const rate=['AVG','OBP','SLG','OPS','ISO','AB/HR','K RATE','K/BB','ERA','WHIP','K/3'].includes(key);
+        if(!/^\d+(\.\d+)?$/.test(number)&&!(rate&&/^\.\d+$/.test(number)))throw Error([code,name,phase,key,value].join(' '));
         dst[key]=parseFloat(value);
        }
       }
