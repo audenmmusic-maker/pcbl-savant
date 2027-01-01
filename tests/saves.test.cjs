@@ -25,3 +25,23 @@ test('Three-run lead blown, ten-run lead excluded, and extra innings counted',()
  assert.deepEqual(Object.values(line(game,'Jarvis')),[0,0]);
  assert.equal(line({...game,runsByInning:null},'Auden'),null);
 });
+
+test('Park runs and outs reconcile with every recorded pitcher, including split games',()=>{
+ for(const [phase,src] of [['regular',w.PCBL_SNAPSHOT],['postseason',w.PCBL_POSTSEASON]]){
+  for(const [season,list] of Object.entries(src))for(const {name,stats} of list){
+   const splits=w.PCBLParkData.names.map(park=>w.PCBLParkStats.profile(name,season,park,phase).stats.pitching);
+   const label=[phase,season,name].join(' ');
+   for(const k of ['RA','IP'])assert.equal(splits.reduce((n,p)=>n+(p.BF?p[k]:0),0),stats.pitching[k],label+' '+k);
+   for(const p of splits)assert.equal(p.ERA,p.IP>0?3*p.RA/p.IP:undefined,label);
+  }
+ }
+});
+test('Auden receives runs in the park of the scoring PA, including mid-inning switches',()=>{
+ for(const [id,expected] of [['S2:regular:3',[1,4,2]],['S3:regular:9',[0,3,0]]]){
+  const runs=w.PCBLParkData.names.map(park=>{
+   const entries=w.PCBLParkStats.scoped('ALL TIME',park).filter(x=>x.game.id===id);
+   return w.PCBLParkStats.aggregate(entries,'Auden','pitching').RA??0;
+  });
+  assert.deepEqual(Array.from(runs),expected);
+ }
+});
