@@ -95,3 +95,5 @@ tbody tr:hover{background-color:#20342c}
  .profile-head{flex-wrap:wrap}
  .leader-card .value{font-size:clamp(34px,9vw,47px)}
 }
+.wl-appearances{display:flex;flex-wrap:wrap;gap:10px 24px;margin:-4px 0 18px;color:#b9cec3;font-size:13px;font-weight:600}
+.wl-appearances b{color:var(--gold);font:700 18px var(--display);margin:0 5px;white-space:nowrap}

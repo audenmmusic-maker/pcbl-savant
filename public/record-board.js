@@ -1,8 +1,8 @@
 (function(){'use strict';
 const parks=['PCBL HOME FIELD','MURPHY PARK','POLO RINK'];
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function matching(name,season,phase,park){return (window.PCBL_VERSUS||[]).filter(g=>(season==='ALL TIME'||g.season===season)&&(phase==='both'||g.phase===phase)&&(g.top===name||g.bottom===name)&&(park==='ALL'||(g.events||[]).some(e=>window.PCBLParkData?.resolve(g,e)===park)));}
-function tally(list,name){let w=0,l=0,missing=0;for(const g of list){if(!Array.isArray(g.score)||g.score.length!==2||g.score.some(x=>x===null||x==='')||!Number.isFinite(Number(g.score[0]))||!Number.isFinite(Number(g.score[1]))||+g.score[0]===+g.score[1]){missing++;continue}let mine=g.top===name?+g.score[0]:+g.score[1],theirs=g.top===name?+g.score[1]:+g.score[0];if(mine>theirs)w++;else l++}return {w,l,missing,total:list.length,known:w+l};}
+function matching(name,season,phase,park){return (window.PCBL_VERSUS||[]).filter(g=>(season==='ALL TIME'||g.season===season)&&(phase==='both'||g.phase===phase)&&window.PCBLRecordStore.sideOf(g,name)>=0&&(park==='ALL'||(g.events||[]).some(e=>window.PCBLParkData?.resolve(g,e)===park)));}
+function tally(list,name){let w=0,l=0,missing=0;for(const g of list){if(!Array.isArray(g.score)||g.score.length!==2||g.score.some(x=>x===null||x==='')||!Number.isFinite(Number(g.score[0]))||!Number.isFinite(Number(g.score[1]))||+g.score[0]===+g.score[1]){missing++;continue}const side=window.PCBLRecordStore.sideOf(g,name);if(side<0)continue;let mine=+g.score[side],theirs=+g.score[1-side];if(mine>theirs)w++;else l++}return {w,l,missing,total:list.length,known:w+l};}
 function render(name,season,phase,park){if(!name)return '';const store=window.PCBLRecordStore;if(!store)return '';
  const selected=store.get(name,season,phase,park),regular=store.get(name,season,'regular','ALL'),postseason=store.get(name,season,'postseason','ALL'),combined=store.get(name,season,'both','ALL'),careerPost=store.get(name,'ALL TIME','postseason','ALL');
  const career=store.get(name,'ALL TIME','both','ALL');
@@ -29,10 +29,22 @@ function render(name,season,phase,park){if(!name)return '';const store=window.PC
    const upcoming=Number(s.slice(1))>latest&&values.every(r=>!r.total&&!r.known);
    return `<tr${current(s===season)}><td>${esc(label)}</td>${values.map(r=>`<td>${upcoming?'<span class="wl-upcoming">UPCOMING</span>':esc(r.text)}</td>`).join('')}</tr>`;
  }).join('');
+ const appearances=[];
+ if(phase!=='postseason'&&(name==='Coel'||name==='Jason')){
+   for(const [s,id,label] of [['S1','S1:regular:4','COEL'],['S3','S3:regular:1','BOSTON YORKERS']]){
+     if(season!=='ALL TIME'&&season!==s)continue;
+     const game=store.games(name,s,'regular',park).find(g=>g.id===id);
+     if(!game)continue;
+     const result=tally([game],name),side=store.sideOf(game,name);
+     if(!result.known)continue;
+     appearances.push(`<span>${s} G${game.number} · ${label} <b>${result.w?'W':'L'} ${Number(game.score[side])}–${Number(game.score[1-side])}</b> vs ${esc(side===1?game.top:game.bottom)}</span>`);
+   }
+ }
  const notes=cards.filter(([,r])=>r.missing).map(([title,r])=>`<li>${esc(title)} · ${r.missing} missing results</li>`).join('');
  return `<section class="player-record-board">
  <h3>WIN–LOSS RECORDS <span>${esc(period)} · ${esc(stage)}</span></h3>
  <div class="record-summary">${tiles}</div>
+ ${appearances.length?'<div class="wl-appearances">'+appearances.join('')+'</div>':''}
  <details open><summary>RECORD BY SEASON · REGULAR / POSTSEASON</summary>
  <div class="wl-scroll"><table><thead><tr><th>SEASON</th><th>REGULAR</th><th>POSTSEASON</th><th>ALL GAMES</th></tr></thead><tbody>${seasonRows}</tbody></table></div></details>
  <details><summary>RECORD BY BALLPARK · ${esc(period)} · ${esc(stage)}</summary>
