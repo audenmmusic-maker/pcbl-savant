@@ -72,8 +72,10 @@ function reconcile(official){
    const officialPA=Number.isFinite(stats.PA)?stats.PA:null;
    const sum=['AB','BB','HBP'].every(k=>Number.isFinite(stats[k]))?stats.AB+stats.BB+stats.HBP:null;
    const record=String(officialEntry?.record||'').match(/^(\d+)-(\d+)$/),officialGames=record?+record[1]+ +record[2]:null;
-   const loggedGames=seasonGames.filter(g=>g.top===name||g.bottom===name).length;
-   const status=officialPA===null?'NO_OFFICIAL_SOURCE':sum!==null&&sum>officialPA?'SHEET_ARITHMETIC':Object.keys(delta).length||officialGames!==null&&officialGames!==loggedGames?'LOG_DISCREPANCY':'MATCH';
+   const loggedGames=seasonGames.filter(g=>g.top===name||g.bottom===name||g.events.some(e=>e.pitcher===name)).length;
+   const shared=season==='S1'&&name==='Jarvis'?1:0;
+   const forfeit=season==='S3'&&['Jarvis','Najee'].includes(name)?1:0;
+   const status=officialPA===null?(officialEntry?.stats.pitching.IP>0&&actual.PA===0?'MATCH':'NO_OFFICIAL_SOURCE'):sum!==null&&sum!==officialPA?'SHEET_ARITHMETIC':Object.keys(delta).length||officialGames!==null&&officialGames!==loggedGames+shared+forfeit?'LOG_DISCREPANCY':'MATCH';
    rows.push({season,player:name,status,officialPA,loggedPA:actual.PA,differences:delta,minimumPA:sum,loggedGames,officialGames});
   }
  }

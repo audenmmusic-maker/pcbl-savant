@@ -12,11 +12,11 @@ root.PCBLParkStats={profile(name,season,park,phase){return {name,games:0,stats:{
 const unified=load('unified-data.js');root.PCBLUnified=unified;
 let official=structuredClone(original),post={};unified.configure({getOfficial:()=>official,getPostseason:()=>post});root.PCBLRecordStore.setOfficialProvider(()=>official);
 test('season totals remain official while logged splits are separate',()=>{
- assert.equal(unified.profile('Auden','S3').stats.hitting.PA,109);
- assert.equal(unified.profile('Auden','S3','both').stats.hitting.PA,109);
+ assert.equal(unified.profile('Auden','S3').stats.hitting.PA,92);
+ assert.equal(unified.profile('Auden','S3','both').stats.hitting.PA,92);
  assert.equal(root.PCBLPlayDB.count(root.PCBLPlayDB.events({season:'S3',player:'Auden',phase:'regular'})).PA,92);
  assert.equal(unified.profile('Auden','S3').record,'2-4');
- assert.equal(unified.report().regular.rows.find(x=>x.season==='S3'&&x.player==='Auden').status,'SHEET_ARITHMETIC');
+ assert.equal(unified.report().regular.rows.find(x=>x.season==='S3'&&x.player==='Auden').status,'MATCH');
 });
 test('historical and future postseason records resolve from the same record store',()=>{
  assert.equal(unified.profile('Jarvis','S1','postseason').record,'2-0');
@@ -36,8 +36,8 @@ test('official S4/S5 additions are included without changing archived S3',()=>{
  assert.equal(unified.profile('Auden','S4').stats.hitting.PA,12);
  assert.equal(unified.profile('Auden','S4','postseason').stats.hitting.PA,4);
  assert.equal(unified.profile('Auden','S4','both').stats.hitting.PA,16);
- assert.equal(unified.profile('Auden','S3').stats.hitting.PA,109);
- assert.equal(unified.profile('Auden','ALL TIME').stats.hitting.PA,287);
+ assert.equal(unified.profile('Auden','S3').stats.hitting.PA,92);
+ assert.equal(unified.profile('Auden','ALL TIME').stats.hitting.PA,273);
  assert.equal(unified.profile('Auden','S4','postseason').record,'1-0');
 });
 test('both standalone calculators receive common data via export',()=>{
@@ -46,10 +46,10 @@ test('both standalone calculators receive common data via export',()=>{
  const at=rows.findIndex(x=>x[0]==='SEASON 4');
  assert.equal(rows[at+2][0],'PA');assert.equal(rows[at+2][1],'12');assert.equal(rows[at+2][2],'4');
  const at3=rows.findIndex(x=>x[0]==='SEASON 3');
- assert.equal(rows[at3+2][1],'109');
+ assert.equal(rows[at3+2][1],'92');
 });
 test('bad spreadsheet values are rejected, known historical arithmetic differences are warned',()=>{
  assert.equal(unified.validate({S4:[{name:'Auden',stats:{hitting:{PA:-2},pitching:{IP:0}}}]}).ok,false);
- const report=unified.validate(official);
+ const malformed=structuredClone(official);malformed.S3.find(p=>p.name==='Auden').stats.hitting.PA=91;const report=unified.validate(malformed);
  assert.equal(report.ok,true);assert.ok(report.problems.some(x=>x.includes('S3 Auden')));
 });

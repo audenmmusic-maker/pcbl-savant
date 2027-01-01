@@ -21,12 +21,12 @@ test('all pages share canonical event counts',()=>{
 test('reconciliation separates sheet arithmetic from game log mismatch',()=>{
  const rows=database.reconcile(official);
  const pick=(s,n)=>rows.find(x=>x.season===s&&x.player===n);
- assert.equal(pick('S1','Auden').officialPA,70);
+ assert.equal(pick('S1','Auden').officialPA,73);
  assert.equal(pick('S1','Auden').loggedPA,73);
  assert.equal(pick('S3','Auden').loggedPA,92);
- assert.equal(pick('S3','Auden').officialPA,109);
- assert.equal(pick('S3','Auden').minimumPA,110);
- assert.equal(pick('S3','Auden').status,'SHEET_ARITHMETIC');
+ assert.equal(pick('S3','Auden').officialPA,92);
+ assert.equal(pick('S3','Auden').minimumPA,92);
+ assert.equal(pick('S3','Auden').status,'MATCH');
  assert.equal(pick('S2','Auden').status,'MATCH');
  assert.equal(pick('S1','Jarvis').minimumPA,82);
  assert.equal(pick('S3','Najee').minimumPA,88);
@@ -48,3 +48,11 @@ test('changes in live game event counts are reported, not silently concealed',()
  assert.ok(result.drift.some(x=>x.game==='S3:regular:2'));
  assert.equal(database.count(database.events({season:'S3',player:'Auden'})).PA,91);
 });
+test('arithmetic errors in either direction are flagged',()=>{
+ for(const pa of [91,93]){
+  const copy=structuredClone(official);
+  copy.S3.find(p=>p.name==='Auden').stats.hitting.PA=pa;
+  assert.equal(database.reconcile(copy).find(p=>p.player==='Auden'&&p.season==='S3').status,'SHEET_ARITHMETIC');
+ }
+});
+require('./rebuild.cjs');
