@@ -52,3 +52,19 @@ for(const [field,value] of [['PA','—'],['OBP','.4.29'],['SV/SVO','2/1'],['PA',
  invalid.slice(start).find(row=>row[0]===field)[header.indexOf('AUDEN')+1]=value;
  assert.throws(()=>ctx.acceptRebuild(csv(invalid)));
 }
+
+// The first WC was entered before the career totals were updated.
+const playoff=name=>ctx.PCBLUnified.profile(name,'ALL TIME','postseason','ALL');
+for(const [name,record,pa,ip,sv,svo] of [['Auden','2-3',65,14.5,1,2],['Jarvis','4-1',75,17,0,0]]){
+ const p=playoff(name);
+ assert.equal(ctx.PCBLUnified.profile(name,'S3','postseason','ALL').games,1);
+ assert.deepEqual([p.record,p.games,p.stats.hitting.PA,p.stats.pitching.IP,p.stats.pitching.SV,p.stats.pitching.SVO],[record,5,pa,ip,sv,svo]);
+ assert.equal(p.source,'COMBINED PLAYOFF SEASONS');
+}
+const updated=structuredClone(ctx.PCBLUnified.postseason());
+updated['ALL TIME']=updated['ALL TIME'].map(p=>['Auden','Jarvis'].includes(p.name)?{name:p.name,record:playoff(p.name).record,stats:playoff(p.name).stats}:p);
+ctx.PCBLUnified.configure({getPostseason:()=>updated});
+for(const [name,pa] of [['Auden',65],['Jarvis',75]]){
+ assert.equal(playoff(name).source,'OFFICIAL POSTSEASON SHEET');
+ assert.equal(playoff(name).stats.hitting.PA,pa);
+}
