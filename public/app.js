@@ -1,5 +1,5 @@
 'use strict';
-const SHEET='https://docs.google.com/spreadsheets/d/1-wyh_XRSgYGF8GIynNH1ZYvm__1bf0m7bs0WNNWRmuk/export?format=csv&gid=0';
+const SHEET='https://docs.google.com/spreadsheets/d/1-wyh_XRSgYGF8GIynNH1ZYvm__1bf0m7bs0WNNWRmuk/export?format=csv&gid=308503953';
 const COLUMNS={Auden:1,Jason:3,Jarvis:5,Najee:11,Coel:13};
 const COLORS={Auden:'#cbff87',Jason:'#fe9a74',Jarvis:'#9ac6ff',Najee:'#ceabff',Coel:'#ffce79'};try{Object.assign(COLORS,JSON.parse(localStorage.getItem('pcblPlayerColors')||'{}'))}catch(_){}
 const CATALOG={hitting:[['AVG','Batting average'],['OPS','On-base plus slugging'],['OBP','On-base percentage'],['SLG','Slugging'],['HR','Home runs'],['H','Hits'],['R','Runs'],['LATE RUNS','Runs in 3rd inning or later'],['BB','Walks'],['PA','Plate appearances'],['AB','At bats'],['2B','Doubles'],['3B','Triples'],['XBH','Extra-base hits'],['ISO','Isolated power'],['AB/HR','At bats per home run'],['K','Strikeouts'],['K/BB','Strikeouts per walk'],['HBP','Hit by pitch']],pitching:[['ERA','Earned run average'],['WHIP','Walks + hits per inning'],['K','Strikeouts'],['IP','Innings pitched'],['HA','Hits allowed'],['HRA','Home runs allowed'],['RA','Runs allowed'],['BB','Walks allowed'],['K/3','Strikeouts per 3 innings'],['NO HITTERS','No-hitters'],['HBP','Hit batters'],['HRA/3','Home runs allowed per 3 IP'],['HA/3','Hits allowed per 3 IP'],['BB/3','Walks allowed per 3 IP'],['HBP/3','Hit batters per 3 IP']]};
@@ -19,8 +19,8 @@ const LOWER=new Set(['ERA','WHIP','AB/HR','HRA/3','HA/3','BB/3','HBP/3']);
 function lowerBetter(side,key){if(side==='pitching'&&window.PCBLPitchingAdvanced?.supports?.(key))return window.PCBLPitchingAdvanced.isLowerBetter(key);return LOWER.has(key)}
 window.PCBLGetOfficialSeasonStats=()=>window.PCBLFutureStats?.merge(data,'regular')||data;
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let menuExpanded=false,missingCells=[],data=window.PCBL_SNAPSHOT,postseasonData={},season='S3',view='home',playerTab='stats',differencePair='S1:S2',category='hitting',stat='OPS',comparePicks=[{name:'Auden',season:'S3'},{name:'Jarvis',season:'S3'}],graphDots=[],ripples=[],pointer=null,chartRAF=0,lastRipple=0;
-window.PCBLApprovedCorrections?.apply(data);
+let menuExpanded=false,missingCells=[],data=window.PCBL_SNAPSHOT,postseasonData=window.PCBL_POSTSEASON||{},season='S3',view='home',playerTab='stats',differencePair='S1:S2',category='hitting',stat='OPS',comparePicks=[{name:'Auden',season:'S3'},{name:'Jarvis',season:'S3'}],graphDots=[],ripples=[],pointer=null,chartRAF=0,lastRipple=0;
+
 const effectiveRegular=()=>window.PCBLFutureStats?.merge(data,'regular')||data;
 const effectivePostseason=()=>window.PCBLFutureStats?.merge(postseasonData,'postseason')||postseasonData;
 window.PCBLPitchingAdvanced?.setOfficialProvider?.(effectiveRegular);
@@ -33,8 +33,8 @@ function parseSheet(rows,columns=COLUMNS,mode='regular'){let out={};if(mode==='r
 function roster(s=season){return window.PCBLUnified?.profiles(s,'regular','ALL')||data[s]||[]};function player(name,s=season){return window.PCBLUnified?.profile(name,s,'regular','ALL')||roster(s).find(p=>p.name===name)}
 function eligible(p,c){if(!p)return false;if(c==='hitting')return (p.stats.hitting.PA||0)>0;if(c==='pitching')return (p.stats.pitching.IP||0)>0;return true}
 function safe(n,d){return d>0?n/d:undefined}
-function leagueRates(s){let r=roster(s).filter(p=>eligible(p,'hitting')),pa=r.reduce((a,p)=>a+(p.stats.hitting.PA||0),0),ab=r.reduce((a,p)=>a+(p.stats.hitting.AB||0),0);return {obp:safe(r.reduce((a,p)=>a+(p.stats.hitting.OBP||0)*(p.stats.hitting.PA||0),0),pa),slg:safe(r.reduce((a,p)=>a+(p.stats.hitting.SLG||0)*(p.stats.hitting.AB||0),0),ab)}}
-function advanced(p,s){if(!eligible(p,'hitting'))return {};let h=p.stats.hitting,A=h.AB,H=h.H,HR=h.HR,K=h.K,BB=h.BB,PA=h.PA,B2=h['2B'],B3=h['3B'];let singles=H-B2-B3-HR,lg=leagueRates(s);return {'ISO':h.SLG!==undefined&&h.AVG!==undefined?h.SLG-h.AVG:h.ISO,'AB/HR':HR>0?safe(A,HR):undefined,'BABIP*':safe(H-HR,A-K-HR),'OPS+':lg.obp&&lg.slg?100*(h.OBP/lg.obp+h.SLG/lg.slg-1):undefined,'BB%':safe(BB,PA)*100,'K%':safe(K,PA)*100,'HR/PA':safe(HR,PA),'XBH%':safe(B2+B3+HR,H)*100,'TB':singles+2*B2+3*B3+4*HR,'BB/K':safe(BB,K)}}
+function leagueRates(s){let r=roster(s).filter(p=>eligible(p,'hitting')),pa=r.reduce((a,p)=>a+(p.stats.hitting.PA||0),0),ab=r.reduce((a,p)=>a+(p.stats.hitting.AB||0),0);return {obp:safe(r.reduce((a,p)=>a+(p.stats.hitting.H+p.stats.hitting.BB+p.stats.hitting.HBP),0),pa),slg:safe(r.reduce((a,p)=>a+(p.stats.hitting.H+p.stats.hitting['2B']+2*p.stats.hitting['3B']+3*p.stats.hitting.HR),0),ab)}}
+function advanced(p,s){if(!eligible(p,'hitting'))return {};let h=p.stats.hitting,A=h.AB,H=h.H,HR=h.HR,K=h.K,BB=h.BB,PA=h.PA,B2=h['2B'],B3=h['3B'];let singles=H-B2-B3-HR,lg=leagueRates(s);return {'ISO':h.ISO??(h.SLG-h.AVG),'AB/HR':HR>0?safe(A,HR):undefined,'BABIP*':safe(H-HR,A-K-HR),'OPS+':lg.obp&&lg.slg?100*(h.OBP/lg.obp+h.SLG/lg.slg-1):undefined,'BB%':safe(BB,PA)*100,'K%':safe(K,PA)*100,'HR/PA':safe(HR,PA),'XBH%':safe(B2+B3+HR,H)*100,'TB':singles+2*B2+3*B3+4*HR,'BB/K':safe(BB,K)}}
 function pitchingAdvanced(p,s){return window.PCBLPitchingAdvanced?.metrics?.(p,s,{park:p?.park||'ALL',phase:p?.phase||'regular'})||{}}
 function val(p,c,k,s){if(!eligible(p,c))return undefined;if(c==='overall')return p.stats.overall?.[k];if(c==='record'){let m=String(p.record||'').match(/^(\d+)-(\d+)/);if(!m)return undefined;let w=+m[1],l=+m[2];return k==='W'?w:k==='L'?l:k==='WIN%'?safe(w,w+l):undefined}if(c==='hitting'&&ADV.some(x=>x[0]===k))return (p.phase!=='regular'||['GAME LOG SPLIT','RECORDED GAME EVENTS','RECORD ONLY'].includes(p.source))&&k==='OPS+'?undefined:advanced(p,s)[k];if(c==='pitching'&&PITCH_ADV.some(x=>x[0]===k))return pitchingAdvanced(p,s)[k];if(c==='pitching'&&['HRA/3','HA/3','BB/3','HBP/3'].includes(k)){let n=p.stats.pitching[k.split('/')[0]];return Number.isFinite(n)?safe(n*3,p.stats.pitching.IP):undefined}return p.stats[c]?.[k]}
 function fmt(n,k){if(n===undefined||n===null||!Number.isFinite(n))return '—';if(['OPS+','ERA+','FIP+'].includes(k))return n.toFixed(0);if(['BB%','K%','K-BB%','HBP%','HR%','XBH%','SV%','POSTWIN%'].includes(k))return n.toFixed(1)+'%';if(['AVG','OBP','SLG','OPS','ISO','BABIP*','HR/PA','WIN%','OAVG','OOBP','OSLG','OOPS','OISO'].includes(k))return n.toFixed(3).replace(/^0\./,'.');if(['ERA','WHIP','FIP','SIERA','K/3','AB/HR','BB/K','HRA/3','HA/3','BB/3','HBP/3'].includes(k))return n.toFixed(2);if(k==='IP')return String(+n.toFixed(1));return Number.isInteger(n)?String(n):n.toFixed(1)}
@@ -61,9 +61,9 @@ function paintForecast(){let people=['Auden','Jason','Jarvis'].map(name=>forecas
 function seasonCodes(){return window.PCBLUnified?.seasons()||Object.keys(data).filter(k=>/^S\d+$/.test(k)).sort((a,b)=>Number(a.slice(1))-Number(b.slice(1)))}
 function syncSeasonOptions(){const codes=[...new Set([...seasonCodes(),'S4','S5'])].sort((a,b)=>Number(a.slice(1))-Number(b.slice(1)));for(const id of ['season','overviewSeason','graphSeason','playerSeason','dbSeason','leaderSeason','leagueAverageSeason','versusSeason']){const el=document.getElementById(id);if(!el)continue;const original=[...el.options].filter(o=>!/^S\d+$/.test(o.value)).map(o=>[o.value,o.textContent]);const existing=el.value;setOptions(el,[...original,...codes.map(code=>[code,'SEASON '+code.slice(1)])],existing)};for(const el of document.querySelectorAll('select[data-season-extended]')){const current=el.value;setOptions(el,codes.map(code=>[code,code]),current)}}
 function leagueRows(selected){return (selected==='ALL TIME'?seasonCodes():[selected]).flatMap(s=>roster(s).map(p=>({p,s}))) }
-function leagueAverage(selected){let rows=leagueRows(selected),side=(key,field)=>rows.filter(({p})=>(p.stats[key][field]||0)>0&&gamesPlayed(p)>0),hit=side('hitting','PA'),pitch=side('pitching','IP'),gamesH=hit.reduce((a,{p})=>a+gamesPlayed(p),0),gamesP=pitch.reduce((a,{p})=>a+gamesPlayed(p),0),sum=(profiles,category,key)=>profiles.reduce((a,{p})=>a+(Number(p.stats[category][key])||0),0),h={},pi={};
-for(let key of ['PA','AB','H','R','BB','2B','3B','HR','K','HBP'])h[key]=safe(sum(hit,'hitting',key)*FULL_SEASON_GAMES,gamesH);h.XBH=(h['2B']||0)+(h['3B']||0)+(h.HR||0);h.TB=Number.isFinite(h.H)?h.H+(h['2B']||0)+2*(h['3B']||0)+3*(h.HR||0):undefined;h.AVG=safe(h.H,h.AB);let totalPA=sum(hit,'hitting','PA');h.OBP=safe(hit.reduce((a,{p})=>a+(p.stats.hitting.OBP||0)*(p.stats.hitting.PA||0),0),totalPA);h.SLG=safe(h.TB,h.AB);h.OPS=Number.isFinite(h.OBP)&&Number.isFinite(h.SLG)?h.OBP+h.SLG:undefined;h.ISO=h.SLG-h.AVG;h['AB/HR']=safe(h.AB,h.HR);h['BABIP*']=safe(h.H-h.HR,h.AB-h.K-h.HR);h['BB%']=safe(h.BB,h.PA)*100;h['K%']=safe(h.K,h.PA)*100;h['HR/PA']=safe(h.HR,h.PA);h['XBH%']=safe(h.XBH,h.H)*100;h['BB/K']=safe(h.BB,h.K);h['K/BB']=safe(h.K,h.BB);h['OPS+']=selected==='S3'?100:undefined;
-for(let key of ['IP','K','HA','HRA','RA','BB','HBP','NO HITTERS'])pi[key]=safe(sum(pitch,'pitching',key)*FULL_SEASON_GAMES,gamesP);pi.IP=Number.isFinite(pi.IP)?Math.round(pi.IP*2)/2:undefined;pi.ERA=safe(sum(pitch,'pitching','RA')*3,sum(pitch,'pitching','IP'));pi.WHIP=safe(sum(pitch,'pitching','HA')+sum(pitch,'pitching','BB'),sum(pitch,'pitching','IP'));pi['K/3']=safe(sum(pitch,'pitching','K')*3,sum(pitch,'pitching','IP'));for(let key of ['HRA','HA','BB','HBP'])pi[key+'/3']=safe(sum(pitch,'pitching',key)*3,sum(pitch,'pitching','IP'));return {h,pi,hitGames:gamesH,pitchGames:gamesP,hitPlayers:hit.length,pitchPlayers:pitch.length}}
+function leagueAverage(selected){let rows=leagueRows(selected),side=(key,field)=>rows.filter(({p})=>(p.stats[key][field]||0)>0),hit=side('hitting','PA'),pitch=side('pitching','IP'),gamesH=hit.reduce((a,{p})=>a+gamesPlayed(p),0),gamesP=pitch.reduce((a,{p})=>a+gamesPlayed(p),0),sum=(profiles,category,key)=>profiles.reduce((a,{p})=>a+(Number(p.stats[category][key])||0),0),h={},pi={};
+for(let key of ['PA','AB','H','R','BB','2B','3B','HR','K','HBP'])h[key]=safe(sum(hit,'hitting',key)*FULL_SEASON_GAMES,gamesH);h.XBH=(h['2B']||0)+(h['3B']||0)+(h.HR||0);h.TB=Number.isFinite(h.H)?h.H+(h['2B']||0)+2*(h['3B']||0)+3*(h.HR||0):undefined;h.AVG=safe(h.H,h.AB);let totalPA=sum(hit,'hitting','PA');h.OBP=safe(hit.reduce((a,{p})=>a+(p.stats.hitting.H+p.stats.hitting.BB+p.stats.hitting.HBP),0),totalPA);h.SLG=safe(h.TB,h.AB);h.OPS=Number.isFinite(h.OBP)&&Number.isFinite(h.SLG)?h.OBP+h.SLG:undefined;h.ISO=h.SLG-h.AVG;h['AB/HR']=safe(h.AB,h.HR);h['BABIP*']=safe(h.H-h.HR,h.AB-h.K-h.HR);h['BB%']=safe(h.BB,h.PA)*100;h['K%']=safe(h.K,h.PA)*100;h['HR/PA']=safe(h.HR,h.PA);h['XBH%']=safe(h.XBH,h.H)*100;h['BB/K']=safe(h.BB,h.K);h['K/BB']=safe(h.K,h.BB);h['OPS+']=selected==='S3'?100:undefined;
+for(let key of ['IP','K','HA','HRA','RA','BB','HBP','NO HITTERS'])pi[key]=safe(sum(pitch,'pitching',key)*FULL_SEASON_GAMES,gamesP);pi.IP=Number.isFinite(pi.IP)?Math.round(pi.IP*2)/2:undefined;pi.ERA=safe(sum(pitch,'pitching','RA')*3,sum(pitch,'pitching','IP'));pi.WHIP=safe(sum(pitch,'pitching','HA')+sum(pitch,'pitching','BB')+sum(pitch,'pitching','HBP'),sum(pitch,'pitching','IP'));pi['K/3']=safe(sum(pitch,'pitching','K')*3,sum(pitch,'pitching','IP'));for(let key of ['HRA','HA','BB','HBP'])pi[key+'/3']=safe(sum(pitch,'pitching',key)*3,sum(pitch,'pitching','IP'));return {h,pi,hitGames:gamesH,pitchGames:gamesP,hitPlayers:hit.length,pitchPlayers:pitch.length}}
 function paintLeagueAverage(){let selected=$('leagueAverageSeason').value||'S3',a=leagueAverage(selected),summary=[['AVG',a.h.AVG],['OBP',a.h.OBP],['SLG',a.h.SLG],['OPS',a.h.OPS],['ERA',a.pi.ERA],['WHIP',a.pi.WHIP]];$('leagueAverageContent').innerHTML=`<div class="league-average-summary">${summary.map(([k,v])=>`<div><small>${k}</small><strong>${fmt(v,k)}</strong></div>`).join('')}</div><p class="league-average-caption">${selected==='ALL TIME'?'ALL THREE SEASONS':selected} · ${a.hitGames} HITTING PLAYER-GAMES · ${a.pitchGames} PITCHING PLAYER-GAMES · PROJECTED OVER ${FULL_SEASON_GAMES} GAMES</p><div class="league-average-tables"><section><h3>HITTING / SIX GAMES</h3><div class="average-stat-grid">${PROJECTED_H.filter(k=>k!=='OPS+').map(k=>`<div><span>${k}</span><strong>${projectionValue(a.h[k],k)}</strong></div>`).join('')}</div></section><section><h3>PITCHING / SIX GAMES</h3><div class="average-stat-grid">${PROJECTED_P.map(k=>`<div><span>${k}</span><strong>${projectionValue(a.pi[k],k)}</strong></div>`).join('')}</div></section></div>`;$('leagueAverageMethod').textContent='Each recorded player-season contributes its counted events once. For each side of the ball, projected counting stat = (sum of that stat ÷ total games played by players with recorded PA or IP) × 6. Hitting and pitching use their own player-game totals. AVG = pooled H ÷ AB; SLG = pooled total bases ÷ AB; OBP is the PA-weighted mean of recorded OBP; OPS = OBP + SLG. ERA = 3 × pooled RA ÷ IP; WHIP = (pooled HA + pitching BB) ÷ IP; K/3 = 3 × pooled pitching K ÷ IP. Projected IP rounds to the nearest 0.5; unrounded IP is used for ERA, WHIP, and K/3. Career includes S1, S2, and S3 once each. These are descriptive estimates, not forecasts of future league talent.'}
 $('leagueAverageSeason').onchange=paintLeagueAverage;
 
@@ -100,37 +100,33 @@ $('downloadCompare').onclick=()=>{let rows=[['Side','Stat',...comparePicks.map(p
 $('downloadGraph').onclick=()=>{let c=$('chart'),a=document.createElement('a');a.download='PCBL_savant_graph.png';a.href=c.toDataURL('image/png');a.click()};
 for(let id of ['graphSeason','graphStage','graphX','graphY','graphPark'])$(id).onchange=()=>paintGraph();
 $('chart').addEventListener('pointermove',e=>{let b=$('chart').getBoundingClientRect();pointer={x:e.clientX-b.left,y:e.clientY-b.top};if(e.buttons&&performance.now()-lastRipple>85){ripples.push({x:pointer.x,y:pointer.y,time:performance.now()});lastRipple=performance.now()}let near=graphDots.find(d=>Math.hypot(pointer.x-d.px,pointer.y-d.py)<18);$('chart').style.cursor=near?'pointer':'crosshair';if(near)showDot(near);else showDot(null);drawChart()});$('chart').addEventListener('pointerleave',()=>{pointer=null;showDot(null);drawChart()});$('chart').addEventListener('pointerdown',e=>{let b=$('chart').getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;let near=graphDots.find(d=>Math.hypot(x-d.px,y-d.py)<23);if(near)showDot(near);ripples.push({x,y,time:performance.now()});cancelAnimationFrame(chartRAF);drawChart()});window.addEventListener('resize',()=>{if(view==='lab')drawChart()});
-$('sourceStatus').textContent='STATS LOADING';setView(['home','leaders','lab','database','players','compare','parks','odds','forecast','whatif','ranges','calculators','sim','versus','situational','rolling'].includes(location.hash.slice(1))?location.hash.slice(1):'home');// Google Sheets Visualization JSONP works on static Netlify deployments without a server proxy.
-function PCBLLiveSheet(response){
- try{
-  if(response.status!=='ok'||!response.table?.rows)throw Error('Sheet unavailable');
-  const rows=response.table.rows.map(row=>(row.c||[]).map(cell=>cell==null?'':String(cell.f??cell.v??'')));
-  const regular=parseSheet(rows),playoffs=parseSheet(rows,POST_COLUMNS,'postseason');
-  window.PCBLApprovedCorrections?.apply(regular);
-  if(!Object.values(regular).some(a=>a.length))throw Error('No populated seasons');
-  const review=window.PCBLUnified?.validate(regular,'regular');
-  if(review&&!review.ok)throw Error('Malformed official data: '+review.problems.slice(0,2).join('; '));
-  data={...data,...regular};postseasonData={...postseasonData,...playoffs};
-  window.PCBLApprovedCorrections?.apply(data);
-  syncSeasonOptions();
-  $('sourceStatus').textContent='LIVE SHEET · VALIDATING';
-  refreshMixedCells().catch(e=>{console.warn('PCBL partial sheet cells unavailable',e);publishDataUpdate('LIVE SHEET · SOME CELLS UNAVAILABLE');});
- }catch(error){$('sourceStatus').textContent='STATS · LAST VERIFIED DATA RETAINED';console.warn('PCBL official sheet refresh rejected',error);}
- finally{finishSheetRequest();}
+$('sourceStatus').textContent='STATS LOADING';setView(['home','leaders','lab','database','players','compare','parks','odds','forecast','whatif','ranges','calculators','sim','versus','situational','rolling'].includes(location.hash.slice(1))?location.hash.slice(1):'home');
+function acceptRebuild(text){
+ const {regular,postseason}=window.PCBLReadRebuild(csvParse(text));
+ for(const [group,phase] of [[regular,'regular'],[postseason,'postseason']]){
+  const review=window.PCBLUnified.validate(group,phase);
+  if(!review.ok||review.problems.length)throw Error(review.problems.join('; '));
+  const previous=phase==='regular'?data:postseasonData;
+  for(const [code,list] of Object.entries(previous)){
+   if(!['ALL TIME','S1','S2','S3'].includes(code))continue;
+   for(const prior of list){
+    const next=group[code]?.find(p=>p.name===prior.name);
+    if(!next||['hitting','pitching'].some(side=>Object.keys(prior.stats[side]).length&&!Object.keys(next.stats[side]).length))
+     throw Error('Incomplete '+code+' '+prior.name);
+   }
+  }
+ }
+ data={...data,...regular};
+ postseasonData={...postseasonData,...postseason};
+ syncSeasonOptions();
+ publishDataUpdate('PCBL REBUILD · SYNCED');
 }
-function fetchCell(item,index){return new Promise(resolve=>{let callback='PCBLCell'+index+'_'+Date.now(),script=document.createElement('script'),timer=setTimeout(()=>finish(false),9000),settled=false;function finish(ok){if(settled)return;settled=true;clearTimeout(timer);delete window[callback];script.remove();resolve(ok)}window[callback]=response=>{let cell=response.table?.rows?.[0]?.c?.[0],raw=String(cell?.f??cell?.v??''),match=raw.trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))/);if(response.status==='ok'){let target=data[item.code]?.find(p=>p.name===item.name)?.stats[item.side];if(target){if(match)target[item.key]=Number(match[1]);else delete target[item.key]}finish(true)}else finish(false)};script.onerror=()=>finish(false);script.src='https://docs.google.com/spreadsheets/d/1-wyh_XRSgYGF8GIynNH1ZYvm__1bf0m7bs0WNNWRmuk/gviz/tq?gid=0&range='+item.range+'&tqx='+encodeURIComponent('out:json;responseHandler:'+callback)+'&_='+Date.now();document.head.appendChild(script)})}
 function publishDataUpdate(label='LIVE SHEET · SYNCED'){
- window.PCBLApprovedCorrections?.apply(data);
+ 
  window.PCBLUnified?.signal('official');
  window.dispatchEvent(new Event('pcbl-official-stats-updated'));
  const conflicts=window.PCBLUnified?.report()?.regular?.disagreements||0;
  $('sourceStatus').textContent=label+' · '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+(conflicts?' · '+conflicts+' SOURCES TO REVIEW':'');
-}
-async function refreshMixedCells(){
- const cells=[...missingCells];
- if(!cells.length){publishDataUpdate();return}
- const checks=await Promise.all(cells.map(fetchCell));
- publishDataUpdate(checks.every(Boolean)?'LIVE SHEET · SYNCED':'LIVE SHEET · SOME VALUES SAVED');
 }
 let seasonFeedRequests=new Map();
 function loadOtherSeasonSheets(){
@@ -167,11 +163,11 @@ function loadOtherSeasonSheets(){
  }
 }
 
-const SHEET_ID='1-wyh_XRSgYGF8GIynNH1ZYvm__1bf0m7bs0WNNWRmuk';
+
 const OFFICIAL_REFRESH_MS=300000;
 let sheetRequest=null,sheetTimeout=null,sheetRefreshTimer=null,lastSheetAttempt=0;
 function finishSheetRequest(){
- if(sheetRequest){sheetRequest.remove();sheetRequest=null}
+ if(sheetRequest){sheetRequest=null}
  clearTimeout(sheetTimeout);sheetTimeout=null;
  clearTimeout(sheetRefreshTimer);sheetRefreshTimer=setTimeout(loadOfficialSheet,OFFICIAL_REFRESH_MS);
 }
@@ -179,14 +175,19 @@ function loadOfficialSheet(force=false){
  if(sheetRequest)return;
  if(document.hidden&&!force){clearTimeout(sheetRefreshTimer);sheetRefreshTimer=setTimeout(loadOfficialSheet,OFFICIAL_REFRESH_MS);return}
  lastSheetAttempt=Date.now();
- const script=document.createElement('script');sheetRequest=script;
- sheetTimeout=setTimeout(()=>{if(sheetRequest!==script)return;$('sourceStatus').textContent='SHEET TIMEOUT · LAST VERIFIED DATA RETAINED';finishSheetRequest()},30000);
- script.onerror=()=>{if(sheetRequest!==script)return;$('sourceStatus').textContent='SHEET UNAVAILABLE · LAST VERIFIED DATA RETAINED';finishSheetRequest()};
- script.src='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?gid=0&tqx='+encodeURIComponent('out:json;responseHandler:PCBLLiveSheet')+'&_='+Date.now();
- document.head.appendChild(script);
+ const request=new AbortController();
+ sheetRequest=request;
+ sheetTimeout=setTimeout(()=>request.abort(),30000);
+ fetch('/api/pcbl-stats.csv',{signal:request.signal,cache:'no-store'})
+  .then(res=>{if(!res.ok)throw Error('Sheet unavailable');return res.text()})
+  .then(acceptRebuild)
+  .catch(error=>{
+   $('sourceStatus').textContent='REBUILD OFFLINE · LAST VALIDATED STATS';
+   console.warn('Rebuild refresh failed',error);
+  }).finally(finishSheetRequest);
  loadOtherSeasonSheets();
 }
-syncSeasonOptions();window.PCBLLiveSheet=PCBLLiveSheet;
+syncSeasonOptions();
 window.PCBLRefreshOfficial=()=>loadOfficialSheet(true);
 window.PCBLRefreshAllData=()=>{loadOfficialSheet(true);window.PCBLRefreshLogs?.()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastSheetAttempt>OFFICIAL_REFRESH_MS)loadOfficialSheet(true)});

@@ -13,9 +13,17 @@ const seasons=()=>[...new Set([...Object.keys(official()||{}),...Object.keys(his
 function games(name,season,phase,park){return (root.PCBLPlayDB?.games()||root.PCBL_VERSUS||[]).filter(g=>g.season===season&&g.phase===phase&&(g.top===name||g.bottom===name)&&(park==='ALL'||(g.events||[]).some(e=>root.PCBLParkData?.resolve(g,e)===park)));}
 function fromScores(list,name){let w=0,l=0,missing=0;for(const g of list){if(!valid(g.score)){missing++;continue}const mine=Number(g.score[g.top===name?0:1]),them=Number(g.score[g.top===name?1:0]);if(mine>them)w++;else l++;}return {w,l,missing,known:w+l,total:list.length,source:'GAME SCORES',complete:missing===0};}
 function one(name,season,phase,park){const logged=games(name,season,phase,park);
+ if(park==='ALL'&&phase==='postseason'){
+   const row=root.PCBLGetOfficialPostseasonStats?.()?.[season]?.find(x=>x.name===name);
+   if(row?.record&&/^\d+-\d+$/.test(row.record)){
+    const [w,l]=row.record.split('-').map(Number);
+    return {w,l,known:w+l,total:w+l,missing:0,source:'OFFICIAL PLAYOFF SHEET',complete:true};
+   }
+ }
  if(park==='ALL'&&phase==='postseason'&&historical[season]?.[name]){const [w,l]=historical[season][name];return {w,l,known:w+l,total:Math.max(w+l,logged.length),missing:0,source:'OFFICIAL POSTSEASON SUMMARY',complete:true};}
  if(park==='ALL'&&phase==='regular'){
    const entry=(official()?.[season]||[]).find(p=>p.name===name);
+   if(name==='Coel'&&['S1','S3'].includes(season)&&!entry?.record)return null;
    const match=String(entry?.record||'').match(/^(\d+)-(\d+)$/);
    if(match){const w=+match[1],l=+match[2];return {w,l,known:w+l,total:w+l,missing:0,source:'OFFICIAL REGULAR-SEASON SHEET',complete:true};}
  }
