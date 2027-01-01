@@ -28,3 +28,27 @@ for(const [phase,src] of [['regular',ctx.PCBL_SNAPSHOT],['postseason',ctx.PCBL_P
 }
 assert.equal(ctx.leagueAverage('S3').pi.WHIP.toFixed(2),'3.37');
 console.log('Matched profiles:',totals,db.status());
+
+// First S3 wild card update uses leading decimals and leaves DP unreported.
+const wildCard=structuredClone(rows);
+const start=wildCard.findIndex(row=>row[0]==='SEASON 3');
+const header=wildCard[start-1];
+const lines=[
+ ['Auden','1-0 — HITTING 14 8 .000 .429 .000 .429 5 0 0 0 0 3 3 1 — 0 1 35.71% .000 1.67 PITCHING 0.00 2.00 4 4 4 3 — 4 0 0 0 1/1 1'],
+ ['Jarvis','0-1 — HITTING 16 8 .000 .500 .000 .500 4 0 0 0 0 4 4 0 — 0 0 25% .000 1.00 PITCHING 0.75 1.50 4 5 3 3.75 — 3 0 0 1 0/0 1']
+];
+for(const [name,line] of lines){
+ const col=header.indexOf(name.toUpperCase())+1;
+ line.split(' ').forEach((v,i)=>wildCard[start+i][col]=v);
+}
+ctx.acceptRebuild(csv(wildCard));
+for(const [name,record,pa,obp,sv] of [['Auden','1-0',14,.429,1],['Jarvis','0-1',16,.500,0]]){
+ const p=ctx.PCBLUnified.profile(name,'S3','postseason','ALL');
+ const {hitting:h,pitching:q}=p.stats;
+ assert.deepEqual([p.record,h.PA,h.OBP,q.IP,q.SV,q.SVO,q.DP],[record,pa,obp,4,sv,sv,undefined]);
+}
+for(const [field,value] of [['PA','—'],['OBP','.4.29'],['SV/SVO','2/1'],['PA','.14']]){
+ const invalid=structuredClone(wildCard);
+ invalid.slice(start).find(row=>row[0]===field)[header.indexOf('AUDEN')+1]=value;
+ assert.throws(()=>ctx.acceptRebuild(csv(invalid)));
+}
