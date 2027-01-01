@@ -97,3 +97,26 @@ tbody tr:hover{background-color:#20342c}
 }
 .wl-appearances{display:flex;flex-wrap:wrap;gap:10px 24px;margin:-4px 0 18px;color:#b9cec3;font-size:13px;font-weight:600}
 .wl-appearances b{color:var(--gold);font:700 18px var(--display);margin:0 5px;white-space:nowrap}
+
+/* Player first, then scope the selected player's statistics. */
+#players .player-controls{
+ display:grid;grid-template-columns:1fr 1.25fr 1.25fr;
+ gap:15px 12px;align-items:end;padding:18px;
+ background:var(--panel);border-radius:10px;margin:18px 0 14px;
+}
+#players .player-controls>div{min-width:0;grid-column:auto}
+#players .player-controls>div:first-child{grid-column:1/-1}
+#players .player-controls select{display:block;width:100%;max-width:100%;min-width:0;height:44px}
+#players .player-controls label{display:block;margin-bottom:6px}
+#players #playerSelect{
+ font:700 25px var(--display);height:54px;letter-spacing:.035em;
+ padding:0 14px;background-color:#19382e;color:#f4fff7;
+ border:0;border-left:3px solid var(--gold);
+}
+#players .save-tile small{color:var(--gold)}
+@media(max-width:660px){
+ #players .player-controls{grid-template-columns:1fr 1.35fr;padding:12px;gap:12px 8px}
+ #players .player-controls>div:last-child{grid-column:1/-1}
+ #players .player-controls select{font-size:13px;padding-inline:7px}
+}
+@media(max-width:475px){#players .player-controls{grid-template-columns:1fr}}

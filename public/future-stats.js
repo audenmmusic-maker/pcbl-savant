@@ -62,6 +62,35 @@ function inspectGame(g){
  if(specialPitchers.length)issues.push('Relief pitcher(s) need separate run and outs attribution: '+specialPitchers.join(', '));
  return {ok:issues.length===0,issues};
 }
+// One opportunity per actual defensive half. A skipped bottom half
+// never creates a save. Assign split-park decisions at the first pitch.
+function saveLine(g,name,park='ALL'){
+ if(!score(g)||!g.events?.length)return null;
+ const runs=g.runsByInning, totals=[0,0], line={SV:0,SVO:0};
+ const halves=new Map();
+ for(const e of g.events){
+  const key=(Number(e.inning)-1)*2+Number(e.half==='bottom');
+  if(!halves.has(key))halves.set(key,e);
+ }
+ for(const [i,side] of ['top','bottom'].entries()){
+  const row=runs?.[side];
+  if(!Array.isArray(row)||!row.every(n=>Number.isInteger(n)&&n>=0)||row.reduce((a,b)=>a+b,0)!==g.score[i])return null;
+ }
+ for(let j=0;j<halves.size;j++){
+  const first=halves.get(j), batting=j%2;
+  if(!first)return null;
+  const allowed=runs[first.half][first.inning-1];
+  if(!Number.isInteger(allowed))return null;
+  const lead=totals[1-batting]-totals[batting];
+  if(first.inning>=3&&lead>=1&&lead<=3&&first.pitcher===name&&
+     (park==='ALL'||root.PCBLParkData?.resolve(g,first)===park)){
+   line.SVO++;
+   if(allowed<lead)line.SV++;
+  }
+  totals[batting]+=allowed;
+ }
+ return totals.every((n,i)=>n===g.score[i])?line:null;
+}
 function oneGame(g){
  const validated=inspectGame(g);
  const list={};
@@ -73,6 +102,7 @@ function oneGame(g){
   if(Array.isArray(g.runsByInning?.[side]))h['LATE RUNS']=g.runsByInning[side].slice(2).reduce((a,b)=>a+b,0);
   const p={K:pitching.filter(e=>e.result==='K').length,BB:pitching.filter(e=>e.result==='BB').length,HBP:pitching.filter(e=>e.result==='HBP').length,
    HA:countResults(pitching),HRA:pitching.filter(e=>e.result==='HR').length};
+  if(validated.ok)Object.assign(p,saveLine(g,name));
   if(score(g))p.RA=g.score[side==='top'?1:0];
   if(Number.isInteger(g.pitcherOuts?.[name]))p.IP=g.pitcherOuts[name]/2;
   const mine=side==='top'?0:1,won=score(g)?Number(g.score[mine]>g.score[1-mine]):null;
@@ -89,9 +119,10 @@ function aggregate(games,season,phase){
   if(!relevant.length)continue;
   const completed=ready.filter(x=>x.players[name]);const h={},p={},w=completed.reduce((n,g)=>n+(g.players[name].won===1),0),l=completed.reduce((n,g)=>n+(g.players[name].won===0),0);
   for(const key of countFields){const values=completed.map(g=>g.players[name].stats.hitting[key]);if(values.length&&values.every(number))h[key]=values.reduce((a,b)=>a+b,0);}
-  const pitchFields=['IP','K','BB','HBP','HA','HRA','RA'];
+  const pitchFields=['SV','SVO','IP','K','BB','HBP','HA','HRA','RA'];
   for(const key of pitchFields){const values=completed.map(g=>g.players[name].stats.pitching[key]);if(values.length&&values.every(number))p[key]=values.reduce((a,b)=>a+b,0);}
   const hitting=completed.length?rates(h):{},pitching={...p};
+  if(p.SVO>0)pitching['SV%']=100*p.SV/p.SVO;
   if(p.IP>0&&number(p.RA))pitching.ERA=round(p.RA*3/p.IP);
   if(p.IP>0&&[p.HA,p.BB,p.HBP].every(number))pitching.WHIP=round((p.HA+p.BB+p.HBP)/p.IP);
   if(p.IP>0&&number(p.K))pitching['K/3']=round(p.K*3/p.IP,2);
@@ -151,5 +182,5 @@ function diagnostics(base={},phase='regular'){
  }
  return items;
 }
-return {inspectGame,oneGame,aggregate,snapshot,merge,diagnostics,score};
+return {saveLine,inspectGame,oneGame,aggregate,snapshot,merge,diagnostics,score};
 });
