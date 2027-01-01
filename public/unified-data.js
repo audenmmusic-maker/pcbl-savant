@@ -74,10 +74,35 @@ function combineProfiles(reg,post){
  }
  return {stats};
 }
+// Only bridge a stale playoff summary if every counting stat and the
+// record match the prior seasons exactly. Never add to a current summary.
+function playoffCareer(name,career,derived){
+ if(!career||!derived)return career||derived;
+ const parts=seasons().map(s=>source(name,s,'postseason')).filter(Boolean);
+ if(parts.length<2||!parts.every(p=>/^\d+-\d+$/.test(p.record)))return career;
+ const prior=parts.slice(0,-1);
+ const recordOf=list=>[0,1].map(i=>list.reduce((n,p)=>n+Number(p.record.split('-')[i]),0)).join('-');
+ if(recordOf(prior)!==career.record||recordOf(parts)===career.record)return career;
+ for(const [side,keys] of [['hitting',countingH],['pitching',countingP]]){
+  for(const key of keys){
+   if(!parts.every(p=>numeric(p.stats[side][key]))||
+      prior.reduce((n,p)=>n+p.stats[side][key],0)!==career.stats[side][key])return career;
+  }
+ }
+ const {hitting:h,pitching:p}=derived.stats;
+ if(!h.PA||!p.IP)return career;
+ h['K RATE']=100*h.K/h.PA;
+ if(h.BB)h['K/BB']=h.K/h.BB;
+ p.ERA=3*p.RA/p.IP;
+ p.WHIP=(p.HA+p.BB+p.HBP)/p.IP;
+ if(p.SVO)p['SV%']=100*p.SV/p.SVO;
+ if(parts.every(x=>numeric(x.stats.pitching.DP)))p.DP=parts.reduce((n,x)=>n+x.stats.pitching.DP,0);
+ return {...derived,record:recordOf(parts),partial:false,source:'COMBINED PLAYOFF SEASONS'};
+}
 function officialProfile(name,season,phase){
  if(season!=='ALL TIME')return source(name,season,phase);
  const career=source(name,'ALL TIME',phase),derived=sumSeason(name,phase);
- if(phase==='postseason')return career||derived;
+ if(phase==='postseason')return playoffCareer(name,career,derived);
  // Only replace a career summary when a new official season is absent from
  // that summary's data source. Otherwise retain official career totals.
  const known=seasons().filter(s=>source(name,s,phase));
@@ -106,7 +131,8 @@ function profile(name,season='ALL TIME',phase='regular',park='ALL'){
  }
  if(!p&&root.PCBLRecordStore?.hasGames(name,season,phase,park)){p={name,stats:{hitting:{},pitching:{},overall:{}},source:'RECORD ONLY'};sourceType='RECORD ONLY';}
  if(!p)return null;
- return {...p,name,season,phase,park,source:sourceType,record:record?.text&&record.text!=='—'?record.text:p.record||null,
+ if(p.source==='COMBINED PLAYOFF SEASONS')sourceType='COMBINED PLAYOFF SEASONS';
+ return {...p,name,season,phase,park,games:p.games??record?.known,source:sourceType,record:record?.text&&record.text!=='—'?record.text:p.record||null,
   recordVerified:!!record?.complete,recordSource:record?.source||'UNVERIFIED'};
 }
 function profiles(season='ALL TIME',phase='regular',park='ALL'){
