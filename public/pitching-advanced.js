@@ -38,6 +38,7 @@ function setOfficialProvider(fn){if(typeof fn==='function')officialProvider=fn;}
 function games(){return root.PCBL_VERSUS||[];}
 function parkFor(game,event){return root.PCBLParkData?.resolve?.(game,event)||null;}
 function entries(season='ALL TIME',phase='regular',park='ALL',pitcher=null){
+  if(root.PCBLParkStats?.roundLabels?.[phase])return root.PCBLParkStats.scoped(season,park,phase).filter(x=>!pitcher||x.event.pitcher===pitcher);
   return games().filter(g=>(season==='ALL TIME'||g.season===season)&&(phase==='both'||g.phase===phase))
     .flatMap(game=>game.events.map(event=>({game,event,park:parkFor(game,event)})))
     .filter(x=>(park==='ALL'||park==='all'||x.park===park)&&(!pitcher||x.event.pitcher===pitcher));

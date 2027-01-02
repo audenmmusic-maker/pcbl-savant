@@ -1,13 +1,13 @@
 (function(){'use strict';
 const parks=['PCBL HOME FIELD','MURPHY PARK','POLO RINK'];
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function matching(name,season,phase,park){return (window.PCBL_VERSUS||[]).filter(g=>(season==='ALL TIME'||g.season===season)&&(phase==='both'||g.phase===phase)&&window.PCBLRecordStore.sideOf(g,name)>=0&&(park==='ALL'||(g.events||[]).some(e=>window.PCBLParkData?.resolve(g,e)===park)));}
+function matching(name,season,phase,park){if(window.PCBLParkStats?.roundLabels?.[phase])return window.PCBLParkStats.roundGames(phase).filter(g=>(season==='ALL TIME'||g.season===season)&&window.PCBLRecordStore.sideOf(g,name)>=0&&(park==='ALL'||g.events.some(e=>window.PCBLParkData?.resolve(g,e)===park)));return (window.PCBL_VERSUS||[]).filter(g=>(season==='ALL TIME'||g.season===season)&&(phase==='both'||g.phase===phase)&&window.PCBLRecordStore.sideOf(g,name)>=0&&(park==='ALL'||(g.events||[]).some(e=>window.PCBLParkData?.resolve(g,e)===park)));}
 function tally(list,name){let w=0,l=0,missing=0;for(const g of list){if(!Array.isArray(g.score)||g.score.length!==2||g.score.some(x=>x===null||x==='')||!Number.isFinite(Number(g.score[0]))||!Number.isFinite(Number(g.score[1]))||+g.score[0]===+g.score[1]){missing++;continue}const side=window.PCBLRecordStore.sideOf(g,name);if(side<0)continue;let mine=+g.score[side],theirs=+g.score[1-side];if(mine>theirs)w++;else l++}return {w,l,missing,total:list.length,known:w+l};}
 function render(name,season,phase,park){if(!name)return '';const store=window.PCBLRecordStore;if(!store)return '';
  const selected=store.get(name,season,phase,park),regular=store.get(name,season,'regular','ALL'),postseason=store.get(name,season,'postseason','ALL'),combined=store.get(name,season,'both','ALL'),careerPost=store.get(name,'ALL TIME','postseason','ALL');
  const career=store.get(name,'ALL TIME','both','ALL');
  const period=season==='ALL TIME'?'CAREER':season;
- const stage=phase==='both'?'ALL GAMES':phase.toUpperCase();
+ const stage=phase==='both'?'ALL GAMES':(window.PCBLParkStats?.roundLabels?.[phase]||phase.toUpperCase());
  const cards=[['CAREER · ALL GAMES',career],['SELECTED GAMES',selected],[period+' · REGULAR SEASON',regular],[period+' · POSTSEASON',postseason],[season==='ALL TIME'?'ALL GAMES':period+' · ALL GAMES',combined],['CAREER POSTSEASON',careerPost]];
  function meter(r){
    if(!r.known)return '<div class="wl-pct">PCT —</div>';
@@ -30,7 +30,7 @@ function render(name,season,phase,park){if(!name)return '';const store=window.PC
    return `<tr${current(s===season)}><td>${esc(label)}</td>${values.map(r=>`<td>${upcoming?'<span class="wl-upcoming">UPCOMING</span>':esc(r.text)}</td>`).join('')}</tr>`;
  }).join('');
  const appearances=[];
- if(phase!=='postseason'&&(name==='Coel'||name==='Jason')){
+ if((phase==='regular'||phase==='both')&&(name==='Coel'||name==='Jason')){
    for(const [s,id,label] of [['S1','S1:regular:4','COEL'],['S3','S3:regular:1','BOSTON YORKERS']]){
      if(season!=='ALL TIME'&&season!==s)continue;
      const game=store.games(name,s,'regular',park).find(g=>g.id===id);

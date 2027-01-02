@@ -17,7 +17,9 @@ function sideOf(g,name){
  if(name==='Coel'&&g.id==='S3:regular:1'&&g.events?.some(e=>e.pitcher===name&&e.half==='top'))return 1;
  return -1;
 }
-function games(name,season,phase,park){return (root.PCBLPlayDB?.games()||root.PCBL_VERSUS||[]).filter(g=>g.season===season&&g.phase===phase&&sideOf(g,name)>=0&&(park==='ALL'||(g.events||[]).some(e=>root.PCBLParkData?.resolve(g,e)===park)));}
+function games(name,season,phase,park){const split=root.PCBLParkStats?.roundLabels?.[phase];
+ const list=split?root.PCBLParkStats.roundGames(phase):(root.PCBLPlayDB?.games()||root.PCBL_VERSUS||[]);
+ return list.filter(g=>g.season===season&&(split||g.phase===phase)&&sideOf(g,name)>=0&&(park==='ALL'||(g.events||[]).some(e=>root.PCBLParkData?.resolve(g,e)===park)));}
 function fromScores(list,name){let w=0,l=0,missing=0;for(const g of list){if(!valid(g.score)){missing++;continue}const side=sideOf(g,name);if(side<0)continue;const mine=Number(g.score[side]),them=Number(g.score[1-side]);if(mine>them)w++;else l++;}return {w,l,missing,known:w+l,total:list.length,source:'GAME SCORES',complete:missing===0};}
 function one(name,season,phase,park){const logged=games(name,season,phase,park);
  if(park==='ALL'&&phase==='postseason'){
